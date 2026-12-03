@@ -404,6 +404,7 @@
       flange: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="26" cy="20" r="16"/><circle cx="26" cy="20" r="5"/><circle cx="26" cy="9.5" r="1.8"/><circle cx="26" cy="30.5" r="1.8"/><circle cx="15.5" cy="20" r="1.8"/><circle cx="36.5" cy="20" r="1.8"/></svg>',
       hose: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 3h10v6l4 5-4 5v2l4 5-4 5v6H21v-6l-4-5 4-5v-2l-4-5 4-5z"/></svg>',
       uchan: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M10 5v23c0 3.3 2.7 6 6 6h20c3.3 0 6-2.7 6-6V5h-9v21H19V5z"/></svg>',
+      clamp: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M37 4H13v32h24v-9H22V13h15z"/><path d="M29 27v9M25 36h8"/></svg>',
       washer: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="26" cy="20" r="15"/><circle cx="26" cy="20" r="6.5"/></svg>',
       bracket: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M10 4v24h32v10H4V4z" stroke-linejoin="round"/><circle cx="10" cy="16" r="0.1" fill="currentColor"/></svg>'
     };
@@ -601,6 +602,40 @@
       return [g];
     }
 
+    function hexPath(af, cx, cy){
+      var R = af / Math.sqrt(3);
+      var p = new THREE.Path();
+      for (var i = 0; i < 6; i++){
+        var a = Math.PI / 6 + i * Math.PI / 3;
+        var x = cx + R * Math.cos(a), y = cy + R * Math.sin(a);
+        if (i === 0) p.moveTo(x, y); else p.lineTo(x, y);
+      }
+      p.closePath();
+      return p;
+    }
+
+    /* クランプ: 下の板にM3ナットの六角穴、上にØ3.4の通り穴。口は横向き */
+    function buildClamp(p){
+      var D = p.depth, W = p.width, t = p.t;
+      var floorT = 5.0, nutT = 3.2;
+      var H = floorT + p.mouth + t;
+      var hx = Math.max(0, D / 2 - 9);
+      var sA = rectShape(D, W);
+      sA.holes.push(hexPath(5.8, hx, 0));
+      var plateA = new THREE.ExtrudeGeometry(sA, { depth: nutT, bevelEnabled: false });
+      var sB = rectShape(D, W);
+      var hb = new THREE.Path();
+      hb.absarc(hx, 0, 1.7, 0, Math.PI * 2, true);
+      sB.holes.push(hb);
+      var plateB = new THREE.ExtrudeGeometry(sB, { depth: floorT - nutT, bevelEnabled: false });
+      plateB.translate(0, 0, nutT);
+      var web = new THREE.BoxGeometry(t, W, H);
+      web.translate(-D / 2 + t / 2, 0, H / 2);
+      var jaw = new THREE.BoxGeometry(D, W, t);
+      jaw.translate(0, 0, H - t / 2);
+      return [plateA, plateB, web, jaw];
+    }
+
     function buildBracket(p){
       var s = new THREE.Shape();
       s.moveTo(0, 0);
@@ -761,6 +796,18 @@
         build: buildUChannel,
         dims: function(p){ return '幅 ' + fmt(p.w) + ' × 高さ ' + fmt(p.h) + ' × 長さ ' + fmt(p.len) + ' mm'; },
         fname: function(p){ return 'uchannel_' + fmt(p.w) + 'x' + fmt(p.h) + 'x' + fmt(p.len) + '.stl'; }
+      },
+      {
+        id: 'clamp', name: 'クランプ', sub: 'ナット埋め込み', icon: ICONS.clamp,
+        params: [
+          { k:'mouth', label:'口の開き（内側）', def:20, min:6, max:80, step:1, note:'挟みたい物の厚さに合わせます' },
+          { k:'depth', label:'奥行き', def:45, min:25, max:120, step:1 },
+          { k:'width', label:'幅', def:30, min:12, max:100, step:1 },
+          { k:'t', label:'あつさ', def:3, min:2, max:8, step:0.4 }
+        ],
+        build: buildClamp,
+        dims: function(p){ return '口の開き ' + fmt(p.mouth) + ' × 奥行き ' + fmt(p.depth) + ' × 幅 ' + fmt(p.width) + ' mm（M3ナット用）'; },
+        fname: function(p){ return 'clamp_' + fmt(p.mouth) + 'x' + fmt(p.depth) + '.stl'; }
       },
       {
         id: 'washer', name: 'ワッシャー', sub: '平たい輪', icon: ICONS.washer,
