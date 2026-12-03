@@ -400,6 +400,10 @@
       spacer: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><ellipse cx="26" cy="10" rx="15" ry="5"/><ellipse cx="26" cy="10" rx="6.5" ry="2.4"/><path d="M11 10v20c0 2.8 6.7 5 15 5s15-2.2 15-5V10"/><path d="M19.5 11v17M32.5 11v17"/></svg>',
       recttube: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="5" y="9" width="42" height="22"/><rect x="12" y="14.5" width="28" height="11"/></svg>',
       conetube: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M16 5h20l4.5 30h-29z"/><path d="M20 12h12l2.8 16H17.2z"/></svg>',
+      cap: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M11 35V17c0-3.5 2.7-6 6-6h18c3.3 0 6 2.5 6 6v18"/><path d="M11 27h30"/></svg>',
+      flange: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="26" cy="20" r="16"/><circle cx="26" cy="20" r="5"/><circle cx="26" cy="9.5" r="1.8"/><circle cx="26" cy="30.5" r="1.8"/><circle cx="15.5" cy="20" r="1.8"/><circle cx="36.5" cy="20" r="1.8"/></svg>',
+      hose: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 3h10v6l4 5-4 5v2l4 5-4 5v6H21v-6l-4-5 4-5v-2l-4-5 4-5z"/></svg>',
+      uchan: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M10 5v23c0 3.3 2.7 6 6 6h20c3.3 0 6-2.7 6-6V5h-9v21H19V5z"/></svg>',
       washer: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="26" cy="20" r="15"/><circle cx="26" cy="20" r="6.5"/></svg>',
       bracket: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M10 4v24h32v10H4V4z" stroke-linejoin="round"/><circle cx="10" cy="16" r="0.1" fill="currentColor"/></svg>'
     };
@@ -524,6 +528,79 @@
       return [g];
     }
 
+    function buildCap(p){
+      var rIn = p.idn / 2, rOut = rIn + p.wall, L = p.depth + p.wall;
+      var pts = [
+        new THREE.Vector2(0, L),
+        new THREE.Vector2(rOut, L),
+        new THREE.Vector2(rOut, 0),
+        new THREE.Vector2(rIn, 0),
+        new THREE.Vector2(rIn, p.depth),
+        new THREE.Vector2(0, p.depth),
+        new THREE.Vector2(0, L)
+      ];
+      var g = new THREE.LatheGeometry(pts, 56);
+      g.rotateX(Math.PI / 2);
+      return [g];
+    }
+
+    function buildFlange(p, warn){
+      var shape = new THREE.Shape();
+      shape.absarc(0, 0, p.od / 2, 0, Math.PI * 2, false);
+      if (p.hole > 0) shape.holes.push(circlePath(p.hole / 2));
+      var n = Math.round(p.nholes);
+      var maxR = p.od / 2 - p.holeD / 2 - 1;
+      var hr = p.holeR;
+      if (n > 0 && hr > maxR){
+        hr = Math.max(1, maxR);
+        warn.push('ネジ穴の位置を ' + fmt(hr) + 'mm に調整しました。');
+      }
+      for (var i = 0; i < n; i++){
+        var a = (i / n) * Math.PI * 2 + Math.PI / 4;
+        var h = new THREE.Path();
+        h.absarc(hr * Math.cos(a), hr * Math.sin(a), p.holeD / 2, 0, Math.PI * 2, true);
+        shape.holes.push(h);
+      }
+      var g = new THREE.ExtrudeGeometry(shape, { depth: p.t, bevelEnabled: false, curveSegments: 56 });
+      return [g];
+    }
+
+    function buildHoseJoint(p){
+      var rIn = p.bore / 2, rOut = p.od / 2, rB = rOut + p.barb, L = p.len;
+      var prof = [
+        [rIn, 0], [rOut, 0],
+        [rOut, L * 0.28], [rB, L * 0.38], [rOut, L * 0.48],
+        [rOut, L * 0.52], [rB, L * 0.62], [rOut, L * 0.72],
+        [rOut, L], [rIn, L], [rIn, 0]
+      ];
+      var pts = prof.map(function(q){ return new THREE.Vector2(q[0], q[1]); });
+      var g = new THREE.LatheGeometry(pts, 48);
+      g.rotateX(Math.PI / 2);
+      return [g];
+    }
+
+    function buildUChannel(p, warn){
+      var t = p.t;
+      var maxT = Math.min(p.w / 2 - 1, p.h - 1);
+      if (t > maxT){
+        t = Math.max(1.2, maxT);
+        warn.push('あつさを ' + fmt(t) + 'mm に調整しました。');
+      }
+      var w = p.w, h = p.h;
+      var s = new THREE.Shape();
+      s.moveTo(-w / 2, 0);
+      s.lineTo(w / 2, 0);
+      s.lineTo(w / 2, h);
+      s.lineTo(w / 2 - t, h);
+      s.lineTo(w / 2 - t, t);
+      s.lineTo(-w / 2 + t, t);
+      s.lineTo(-w / 2 + t, h);
+      s.lineTo(-w / 2, h);
+      s.closePath();
+      var g = new THREE.ExtrudeGeometry(s, { depth: p.len, bevelEnabled: false });
+      return [g];
+    }
+
     function buildBracket(p){
       var s = new THREE.Shape();
       s.moveTo(0, 0);
@@ -635,6 +712,55 @@
         build: buildConeTube,
         dims: function(p){ return '口（内側） Ø' + fmt(p.iwBig) + ' → Ø' + fmt(p.iwSmall) + ' × 長さ ' + fmt(p.len) + ' mm'; },
         fname: function(p){ return 'conetube_' + fmt(p.iwBig) + 'x' + fmt(p.iwSmall) + 'x' + fmt(p.len) + '.stl'; }
+      },
+      {
+        id: 'cap', name: 'フタ', sub: 'キャップ', icon: ICONS.cap,
+        params: [
+          { k:'idn', label:'内側の太さ', def:30, min:4, max:200, step:0.5, note:'被せる筒の外側の太さに合わせます' },
+          { k:'wall', label:'かべの厚さ', def:1.2, min:0.4, max:10, step:0.1 },
+          { k:'depth', label:'深さ', def:15, min:3, max:100, step:1 }
+        ],
+        build: buildCap,
+        dims: function(p){ return '内側 Ø' + fmt(p.idn) + ' × 深さ ' + fmt(p.depth) + ' mm'; },
+        fname: function(p){ return 'cap_' + fmt(p.idn) + 'x' + fmt(p.depth) + '.stl'; }
+      },
+      {
+        id: 'flange', name: 'フランジ', sub: '穴あき円盤', icon: ICONS.flange,
+        params: [
+          { k:'od', label:'外の太さ（外径）', def:50, min:12, max:200, step:1 },
+          { k:'hole', label:'中心の穴', def:10, min:0, max:100, step:0.5 },
+          { k:'t', label:'あつさ', def:3, min:1, max:15, step:0.5 },
+          { k:'nholes', label:'ネジ穴の数', def:4, min:0, max:8, step:1 },
+          { k:'holeD', label:'ネジ穴の大きさ', def:3.4, min:2, max:12, step:0.2, note:'M3ネジが通る穴は 3.4mm' },
+          { k:'holeR', label:'ネジ穴の位置（中心から）', def:19, min:3, max:90, step:0.5 }
+        ],
+        build: buildFlange,
+        dims: function(p){ return '外径 Ø' + fmt(p.od) + ' × あつさ ' + fmt(p.t) + ' mm'; },
+        fname: function(p){ return 'flange_' + fmt(p.od) + 'x' + fmt(p.t) + '.stl'; }
+      },
+      {
+        id: 'hose', name: 'ホース継ぎ手', sub: '段付き筒', icon: ICONS.hose,
+        params: [
+          { k:'bore', label:'口の太さ（内側）', def:5, min:1, max:60, step:0.5 },
+          { k:'od', label:'外の太さ', def:8, min:3, max:80, step:0.5, note:'ホースの内側の太さに合わせます' },
+          { k:'barb', label:'山の出っ張り', def:0.8, min:0.3, max:3, step:0.1 },
+          { k:'len', label:'長さ', def:30, min:10, max:120, step:1 }
+        ],
+        build: buildHoseJoint,
+        dims: function(p){ return '口（内側） Ø' + fmt(p.bore) + ' × 外 Ø' + fmt(p.od) + ' × 長さ ' + fmt(p.len) + ' mm'; },
+        fname: function(p){ return 'hosejoint_' + fmt(p.od) + 'x' + fmt(p.len) + '.stl'; }
+      },
+      {
+        id: 'uchan', name: 'コの字金具', sub: 'チャンネル', icon: ICONS.uchan,
+        params: [
+          { k:'w', label:'幅（外側）', def:30, min:8, max:200, step:1 },
+          { k:'h', label:'高さ（外側）', def:20, min:6, max:200, step:1 },
+          { k:'len', label:'長さ', def:40, min:4, max:220, step:1 },
+          { k:'t', label:'あつさ', def:2.4, min:1.2, max:8, step:0.4 }
+        ],
+        build: buildUChannel,
+        dims: function(p){ return '幅 ' + fmt(p.w) + ' × 高さ ' + fmt(p.h) + ' × 長さ ' + fmt(p.len) + ' mm'; },
+        fname: function(p){ return 'uchannel_' + fmt(p.w) + 'x' + fmt(p.h) + 'x' + fmt(p.len) + '.stl'; }
       },
       {
         id: 'washer', name: 'ワッシャー', sub: '平たい輪', icon: ICONS.washer,
