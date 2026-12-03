@@ -399,6 +399,7 @@
       cylinder: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><ellipse cx="26" cy="10" rx="15" ry="5"/><path d="M11 10v20c0 2.8 6.7 5 15 5s15-2.2 15-5V10"/></svg>',
       spacer: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><ellipse cx="26" cy="10" rx="15" ry="5"/><ellipse cx="26" cy="10" rx="6.5" ry="2.4"/><path d="M11 10v20c0 2.8 6.7 5 15 5s15-2.2 15-5V10"/><path d="M19.5 11v17M32.5 11v17"/></svg>',
       recttube: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="5" y="9" width="42" height="22"/><rect x="12" y="14.5" width="28" height="11"/></svg>',
+      conetube: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M16 5h20l4.5 30h-29z"/><path d="M20 12h12l2.8 16H17.2z"/></svg>',
       washer: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="26" cy="20" r="15"/><circle cx="26" cy="20" r="6.5"/></svg>',
       bracket: '<svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M10 4v24h32v10H4V4z" stroke-linejoin="round"/><circle cx="10" cy="16" r="0.1" fill="currentColor"/></svg>'
     };
@@ -508,6 +509,21 @@
       return [g];
     }
 
+    function buildConeTube(p){
+      var riB = p.iwBig / 2, riS = p.iwSmall / 2;
+      var roB = riB + p.wall, roS = riS + p.wall;
+      var pts = [
+        new THREE.Vector2(riB, 0),
+        new THREE.Vector2(roB, 0),
+        new THREE.Vector2(roS, p.len),
+        new THREE.Vector2(riS, p.len),
+        new THREE.Vector2(riB, 0)
+      ];
+      var g = new THREE.LatheGeometry(pts, 56);
+      g.rotateX(Math.PI / 2);
+      return [g];
+    }
+
     function buildBracket(p){
       var s = new THREE.Shape();
       s.moveTo(0, 0);
@@ -607,6 +623,18 @@
         build: buildRoundTube,
         dims: function(p){ return '口（内側） Ø' + fmt(p.iw) + ' × 長さ ' + fmt(p.len) + ' mm'; },
         fname: function(p){ return 'roundtube_' + fmt(p.iw) + 'x' + fmt(p.len) + '.stl'; }
+      },
+      {
+        id: 'conetube', name: '円錐筒', sub: '細くなる筒', icon: ICONS.conetube,
+        params: [
+          { k:'iwBig', label:'口の太さ・大（内側）', def:40, min:4, max:200, step:0.5 },
+          { k:'iwSmall', label:'口の太さ・小（内側）', def:30, min:3, max:200, step:0.5 },
+          { k:'wall', label:'かべの厚さ', def:1.2, min:0.4, max:10, step:0.1 },
+          { k:'len', label:'長さ', def:40, min:2, max:220, step:1 }
+        ],
+        build: buildConeTube,
+        dims: function(p){ return '口（内側） Ø' + fmt(p.iwBig) + ' → Ø' + fmt(p.iwSmall) + ' × 長さ ' + fmt(p.len) + ' mm'; },
+        fname: function(p){ return 'conetube_' + fmt(p.iwBig) + 'x' + fmt(p.iwSmall) + 'x' + fmt(p.len) + '.stl'; }
       },
       {
         id: 'washer', name: 'ワッシャー', sub: '平たい輪', icon: ICONS.washer,
