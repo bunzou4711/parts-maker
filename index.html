@@ -500,6 +500,14 @@
       return [g];
     }
 
+    function buildRoundTube(p){
+      var shape = new THREE.Shape();
+      shape.absarc(0, 0, p.iw / 2 + p.wall, 0, Math.PI * 2, false);
+      shape.holes.push(circlePath(p.iw / 2));
+      var g = new THREE.ExtrudeGeometry(shape, { depth: p.len, bevelEnabled: false, curveSegments: 56 });
+      return [g];
+    }
+
     function buildBracket(p){
       var s = new THREE.Shape();
       s.moveTo(0, 0);
@@ -588,6 +596,17 @@
         build: buildRectTube,
         dims: function(p){ return '口（内側） ' + fmt(p.iw) + ' × ' + fmt(p.idp) + ' × 長さ ' + fmt(p.len) + ' mm'; },
         fname: function(p){ return 'recttube_' + fmt(p.iw) + 'x' + fmt(p.idp) + 'x' + fmt(p.len) + '.stl'; }
+      },
+      {
+        id: 'roundtube', name: '丸筒', sub: '口で決める丸筒', icon: ICONS.spacer,
+        params: [
+          { k:'iw', label:'口の太さ（内側）', def:30, min:3, max:200, step:0.5 },
+          { k:'wall', label:'かべの厚さ', def:1.2, min:0.4, max:10, step:0.1 },
+          { k:'len', label:'長さ', def:40, min:2, max:220, step:1 }
+        ],
+        build: buildRoundTube,
+        dims: function(p){ return '口（内側） Ø' + fmt(p.iw) + ' × 長さ ' + fmt(p.len) + ' mm'; },
+        fname: function(p){ return 'roundtube_' + fmt(p.iw) + 'x' + fmt(p.len) + '.stl'; }
       },
       {
         id: 'washer', name: 'ワッシャー', sub: '平たい輪', icon: ICONS.washer,
